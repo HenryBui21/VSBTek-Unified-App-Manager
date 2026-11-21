@@ -2,6 +2,57 @@
 # UI Module
 # Depends on: Logger, Config, Detection
 
+function Show-TextSelectionMenu {
+    param([array]$Applications)
+
+    Write-Host "`n  Text-Based Application Selection" -ForegroundColor Yellow
+    Write-Host "----------------------------------------`n" -ForegroundColor Yellow
+
+    $groupedApps = $Applications | Group-Object -Property Category | Sort-Object Name
+    $index = 1
+    $appIndexMap = @{}
+
+    foreach ($group in $groupedApps) {
+        Write-Host "`n  $($group.Name):" -ForegroundColor Cyan
+        foreach ($app in ($group.Group | Sort-Object Name)) {
+            $displayText = "    [$index] $($app.Name)"
+            if ($app.Version) { $displayText += " (v$($app.Version))" }
+            Write-Host $displayText
+            $appIndexMap[$index] = $app
+            $index++
+        }
+    }
+
+    $categoryNames = @($groupedApps | ForEach-Object { $_.Name })
+
+    $selection = Read-Host "`nEnter numbers (e.g. 1,3,5-7), category name (e.g. 'Dev Tools'), 'all', or 'cancel'"
+    if ($selection -eq 'cancel' -or [string]::IsNullOrWhiteSpace($selection)) { return ,@() }
+
+    $selectedApps = @()
+    if ($selection -eq 'all') {
+        $selectedApps = @($Applications)
+    } else {
+        $parts = $selection -split ',' | ForEach-Object { $_.Trim() }
+        foreach ($part in $parts) {
+            if ($categoryNames -contains $part) {
+                # Select whole category by name (case-insensitive)
+                $selectedApps += @($appIndexMap.Values | Where-Object { $_.Category -eq $part })
+            } elseif ($part -match '^(\d+)-(\d+)$') {
+                for ($i = [int]$matches[1]; $i -le [int]$matches[2]; $i++) {
+                    if ($appIndexMap.ContainsKey($i)) { $selectedApps += $appIndexMap[$i] }
+                }
+            } elseif ($part -match '^\d+$') {
+                $num = [int]$part
+                if ($appIndexMap.ContainsKey($num)) { $selectedApps += $appIndexMap[$num] }
+            }
+        }
+    }
+
+    # Always return an array so callers can safely use .Count (see Show-CustomSelectionMenu).
+    # The unary comma prevents PowerShell from unwrapping a 1-element array into a scalar.
+    return ,@($selectedApps)
+}
+
 function Show-CustomSelectionMenu {
     param([string]$Mode = 'local', [string]$RootPath, [string]$GitHubRepo)
 
@@ -9,64 +60,39 @@ function Show-CustomSelectionMenu {
     Write-Host "  Custom Application Selection" -ForegroundColor Cyan
     Write-Host "========================================`n" -ForegroundColor Cyan
 
-    $allApps = Get-AllAvailableApps -Mode $Mode -RootPath $RootPath -GitHubRepo $GitHubRepo
-    if (-not $allApps) { return @() }
+    $allApps = @(Get-AllAvailableApps -Mode $Mode -RootPath $RootPath -GitHubRepo $GitHubRepo)
+    if ($allApps.Count -eq 0) { return ,@() }
 
-    $useGridView = Get-Command Out-GridView -ErrorAction SilentlyContinue
+    # GUI selection requires a desktop session. Out-GridView can throw inside
+    # consoles without one (disconnected RDP, Server Core, SSH), so the failure
+    # is caught and the text menu is used instead. Set VSBTEK_NO_GUI=1 to always
+    # use the text menu.
+    $useGridView = $false
+    if ([string]::IsNullOrWhiteSpace($env:VSBTEK_NO_GUI) -and [Environment]::UserInteractive) {
+        $useGridView = [bool](Get-Command Out-GridView -ErrorAction SilentlyContinue)
+    }
 
     if ($useGridView) {
-        $selectedApps = $allApps | 
-            Select-Object Name, Category, Version, Params | 
-            Sort-Object Category, Name | 
-            Out-GridView -Title "Select Applications (use Ctrl+Click to select multiple)" -OutputMode Multiple
-        
-        return $selectedApps
-    } else {
-        # Text-based fallback
-        Write-Host "`n  Text-Based Application Selection" -ForegroundColor Yellow
-        Write-Host "----------------------------------------`n" -ForegroundColor Yellow
+        try {
+            $selectedApps = @($allApps |
+                Select-Object Name, Category, Version, Params |
+                Sort-Object Category, Name |
+                Out-GridView -Title "Select Applications (use Ctrl+Click to select multiple)" -OutputMode Multiple)
 
-        $groupedApps = $allApps | Group-Object -Property Category | Sort-Object Name
-        $index = 1
-        $appIndexMap = @{}
-
-        foreach ($group in $groupedApps) {
-            Write-Host "`n  $($group.Name):" -ForegroundColor Cyan
-            foreach ($app in ($group.Group | Sort-Object Name)) {
-                $displayText = "    [$index] $($app.Name)"
-                if ($app.Version) { $displayText += " (v$($app.Version))" }
-                Write-Host $displayText
-                $appIndexMap[$index] = $app
-                $index++
-            }
+            # Always return an array: Windows PowerShell 5.1 reports $null for
+            # .Count on a single object, which used to break the install loops
+            # with "Attempted to divide by zero" when only one app was picked.
+            return ,@($selectedApps)
         }
-
-        $categoryNames = @($groupedApps | ForEach-Object { $_.Name })
-
-        $selection = Read-Host "`nEnter numbers (e.g. 1,3,5-7), category name (e.g. 'Dev Tools'), 'all', or 'cancel'"
-        if ($selection -eq 'cancel' -or [string]::IsNullOrWhiteSpace($selection)) { return @() }
-        
-        $selectedApps = @()
-        if ($selection -eq 'all') {
-            $selectedApps = $allApps
-        } else {
-            $parts = $selection -split ',' | ForEach-Object { $_.Trim() }
-            foreach ($part in $parts) {
-                if ($categoryNames -contains $part) {
-                    # Select whole category by name (case-insensitive)
-                    $selectedApps += @($appIndexMap.Values | Where-Object { $_.Category -eq $part })
-                } elseif ($part -match '^(\d+)-(\d+)$') {
-                    for ($i = [int]$matches[1]; $i -le [int]$matches[2]; $i++) {
-                        if ($appIndexMap.ContainsKey($i)) { $selectedApps += $appIndexMap[$i] }
-                    }
-                } elseif ($part -match '^\d+$') {
-                    $num = [int]$part
-                    if ($appIndexMap.ContainsKey($num)) { $selectedApps += $appIndexMap[$num] }
-                }
-            }
+        catch {
+            Write-Host "[WARNING] GUI selection failed: $($_.Exception.Message)" -ForegroundColor Yellow
+            Write-Host "  Falling back to text-based selection..." -ForegroundColor Yellow
         }
-        return $selectedApps
     }
+
+    # Text-based fallback (also used when the GUI is unavailable or crashed)
+    $textSelection = Show-TextSelectionMenu -Applications $allApps
+    return ,@($textSelection)
 }
 
 function Show-InstalledPackages {

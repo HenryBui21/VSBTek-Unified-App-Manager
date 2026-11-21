@@ -35,6 +35,8 @@ param(
 $GitHubRepo = "https://raw.githubusercontent.com/HenryBui21/VSBTek-Unified-App-Manager/main"
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+# Must match $script:VSBTekModuleVersion in scripts/modules/Core.psm1
+$RequiredModuleVersion = '2.1.0'
 
 # ============================================================================
 # BOOTSTRAP & MODULE LOADING
@@ -112,14 +114,23 @@ if ($missingModules -or $Mode -eq 'remote' -or $ForceUpdate) {
 
 Import-VSBTekModules
 
-# Self-heal: cached modules may predate this script version (stale cache)
-# ponytail: sentinel = Get-PackageManagerStatus; replace with a module version file if more functions churn
-if (-not (Get-Command Get-PackageManagerStatus -ErrorAction SilentlyContinue)) {
+# Self-heal: cached modules may predate this script version (stale cache).
+# The module version check catches caches that are complete but outdated - e.g.
+# the v2.0.x UI.psm1 that crashed with "Attempted to divide by zero" when the
+# user picked a single application.
+function Test-ModuleCacheOutdated {
+    if (-not (Get-Command Get-PackageManagerStatus -ErrorAction SilentlyContinue)) { return $true }
+    if (-not (Get-Command Get-VSBTekModuleVersion -ErrorAction SilentlyContinue)) { return $true }
+    return ((Get-VSBTekModuleVersion) -ne $RequiredModuleVersion)
+}
+
+if (Test-ModuleCacheOutdated) {
     Write-Host "[WARNING] Stale module cache detected. Re-downloading modules..." -ForegroundColor Yellow
     if (-not (Sync-VSBTekModules)) { exit 1 }
     Import-VSBTekModules
-    if (-not (Get-Command Get-PackageManagerStatus -ErrorAction SilentlyContinue)) {
-        Write-Host "[ERROR] Modules are still outdated. GitHub may not have the latest module versions yet." -ForegroundColor Red
+    if (Test-ModuleCacheOutdated) {
+        Write-Host "[ERROR] Modules are still outdated (required version: $RequiredModuleVersion)." -ForegroundColor Red
+        Write-Host "        GitHub may not have the latest module versions yet." -ForegroundColor Red
         exit 1
     }
 }
@@ -180,6 +191,22 @@ if (-not (Test-Administrator)) {
 # MAIN WORKFLOW
 # ============================================================================
 
+# Returns a safe Write-Progress percentage. A zero/unknown total used to raise
+# "Attempted to divide by zero" and terminate the whole script.
+function Get-ProgressPercent {
+    param(
+        [int]$Index,
+        [int]$Total
+    )
+
+    if ($Total -le 0) { return 0 }
+
+    $percent = [int](($Index - 1) * 100 / $Total)
+    if ($percent -lt 0) { return 0 }
+    if ($percent -gt 100) { return 100 }
+    return $percent
+}
+
 function Invoke-MainWorkflow {
     param(
         [string]$InitialAction = $null,
@@ -232,7 +259,12 @@ function Invoke-MainWorkflow {
         }
     }
 
-    if (-not $applications -or $applications.Count -eq 0) {
+    # Normalize the selection to an array. Out-GridView and the preset loaders can
+    # return a single object, and Windows PowerShell 5.1 reports $null for .Count
+    # on a scalar - which made ($i - 1) * 100 / $total a division by zero.
+    $applications = @($applications)
+
+    if ($applications.Count -eq 0) {
         Write-ErrorMsg "No applications found/selected"
         return $true
     }
@@ -253,7 +285,7 @@ function Invoke-MainWorkflow {
                 $appVer = if ($app.version) { $app.version } else { $app.Version }
                 $appParams = if ($app.params) { $app.params } else { $app.Params }
 
-                Write-Progress -Activity "Installing applications" -Status "[$i/$total] $appName" -PercentComplete ([int](($i - 1) * 100 / $total))
+                Write-Progress -Activity "Installing applications" -Status "[$i/$total] $appName" -PercentComplete (Get-ProgressPercent -Index $i -Total $total)
 
                 $preferredSource = Get-PreferredSource -AppName $appName -UseWinget $UseWinget
                 $actualSource = $null
@@ -296,7 +328,7 @@ function Invoke-MainWorkflow {
                 $appName = if ($app.name) { $app.name } else { $app.Name }
                 $appVer = if ($app.version) { $app.version } else { $app.Version }
 
-                Write-Progress -Activity "Updating applications" -Status "[$i/$total] $appName" -PercentComplete ([int](($i - 1) * 100 / $total))
+                Write-Progress -Activity "Updating applications" -Status "[$i/$total] $appName" -PercentComplete (Get-ProgressPercent -Index $i -Total $total)
 
                 # Detect which manager is responsible for the package
                 $isChoco = Test-PackageInstalled -PackageName $appName -ChocoOnly
@@ -318,7 +350,7 @@ function Invoke-MainWorkflow {
                 $i++
                 $appName = if ($app.name) { $app.name } else { $app.Name }
 
-                Write-Progress -Activity "Uninstalling applications" -Status "[$i/$total] $appName" -PercentComplete ([int](($i - 1) * 100 / $total))
+                Write-Progress -Activity "Uninstalling applications" -Status "[$i/$total] $appName" -PercentComplete (Get-ProgressPercent -Index $i -Total $total)
 
                 if (-not (Test-PackageInstalled -PackageName $appName)) {
                     Write-WarningMsg "Package '$appName' is not installed. Skipping uninstall."

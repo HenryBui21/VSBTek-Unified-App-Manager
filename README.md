@@ -109,6 +109,13 @@ VSBTek-Unified-App-Manager/
 **3. Winget không tìm thấy**
 👉 **Sửa:** Script sẽ tự động thử cài Winget hoặc chuyển sang dùng Chocolatey thay thế.
 
+**4. Lỗi "Attempted to divide by zero" khi chọn ứng dụng**
+> *Xảy ra khi chọn **đúng 1 ứng dụng** trong cửa sổ Custom Selection (hoặc khi module cache trong `%TEMP%` còn là bản cũ).*
+👉 **Sửa:** Đã được khắc phục ở phiên bản 2.1.0. Nếu vẫn gặp, script sẽ tự động phát hiện module cache cũ và tải lại (module version gate). Có thể xóa thủ công thư mục `%TEMP%\scripts` rồi chạy lại.
+
+**5. Không mở được cửa sổ chọn ứng dụng (GUI)**
+👉 **Sửa:** Trên phiên RDP bị ngắt, Server Core hoặc SSH, script tự động chuyển sang menu dạng văn bản. Set biến môi trường `$env:VSBTEK_NO_GUI=1` để luôn dùng menu văn bản.
+
 ---
 
 ## 🤝 Đóng góp (Contribute)

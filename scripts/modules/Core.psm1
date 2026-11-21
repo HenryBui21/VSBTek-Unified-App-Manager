@@ -69,5 +69,12 @@ function Disable-ConsoleQuickEdit {
         [ConsoleQuickEditHelper]::Disable()
     } catch {}
 }
+# Module version - used by install-apps.ps1 to detect a stale module cache
+# (modules downloaded to %TEMP% by an older run of the installer).
+$script:VSBTekModuleVersion = '2.1.0'
 
-Export-ModuleMember -Function Update-SessionEnvironment, Test-Administrator, Disable-ConsoleQuickEdit
+function Get-VSBTekModuleVersion {
+    return $script:VSBTekModuleVersion
+}
+
+Export-ModuleMember -Function Update-SessionEnvironment, Test-Administrator, Disable-ConsoleQuickEdit, Get-VSBTekModuleVersion
