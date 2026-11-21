@@ -13,6 +13,25 @@ function Compare-Versions {
     }
 }
 
+# Both package managers report "nothing to do because it is already installed" as a failure.
+# Treating those as errors made an already-installed app look broken (e.g. PowerToys).
+function Test-InstallAlreadySatisfied {
+    param(
+        [string]$Text,
+        [int]$ExitCode = 0
+    )
+
+    # Winget returns these when the package is present and no upgrade applies:
+    #   0x8A15002B = -1978335189 APPINSTALLER_CLI_ERROR_UPDATE_NOT_APPLICABLE
+    #   0x8A150061 = -1978335135 APPINSTALLER_CLI_ERROR_PACKAGE_ALREADY_INSTALLED
+    if ($ExitCode -eq -1978335189 -or $ExitCode -eq -1978335135) { return $true }
+    if ([string]::IsNullOrWhiteSpace($Text)) { return $false }
+
+    # Text fallback: Winget/Choco wording, plus MSI 1638 bubbling up through a Choco
+    # package script ("another version of this product is already installed").
+    return ($Text -match 'already installed|no available upgrade found|no newer package versions are available|another version of this product is already installed|already up to date|is the latest version available')
+}
+
 function Install-Chocolatey {
     Write-Host "[INFO] Checking Chocolatey installation..." -ForegroundColor Cyan
 
@@ -76,18 +95,24 @@ function Install-ChocoPackage {
         }
 
         $output = & choco @chocoArgs 2>&1
+        $exitCode = $LASTEXITCODE
 
-        if ($LASTEXITCODE -eq 0) {
+        if ($exitCode -eq 0) {
             Write-Host "[OK] $PackageName installed successfully" -ForegroundColor Green
             return $true
-        } elseif ($LASTEXITCODE -eq 3010) {
+        } elseif ($exitCode -eq 3010) {
             Write-Host "[OK] $PackageName installed successfully (reboot required)" -ForegroundColor Green
             return $true
-        } elseif ($LASTEXITCODE -eq 1641) {
+        } elseif ($exitCode -eq 1641) {
             Write-Host "[OK] $PackageName installed successfully (reboot initiated)" -ForegroundColor Green
             return $true
+        } elseif (Test-InstallAlreadySatisfied -Text ($output | Out-String) -ExitCode $exitCode) {
+            # Already present (or MSI 1638 "another version of this product is already installed"
+            # raised by the package script). The desired end state holds, so do not report failure.
+            Write-Host "[OK] $PackageName is already installed - nothing to do (Choco code: $exitCode)" -ForegroundColor Green
+            return $true
         } else {
-            Write-Host "[ERROR] $PackageName installation failed (exit code: $LASTEXITCODE)" -ForegroundColor Red
+            Write-Host "[ERROR] $PackageName installation failed (exit code: $exitCode)" -ForegroundColor Red
             if ($output) {
                 $errLines = $output | Where-Object { $_ -and $_.ToString().Trim() -ne '' } | Select-Object -Last 3
                 $errLines | ForEach-Object { Write-Host "    $_" -ForegroundColor DarkGray }
@@ -389,18 +414,27 @@ function Install-WingetPackage {
  
         # Capture all output streams to check for specific errors
         $output = & winget @wingetArgs 2>&1
+        $exitCode = $LASTEXITCODE
+        $flatOutput = ($output | Out-String)
         
-        if ($LASTEXITCODE -eq 0) {
+        if ($exitCode -eq 0) {
             Write-Host "[OK] $PackageName installed successfully via Winget" -ForegroundColor Green
+            return $true
+        } elseif (Test-InstallAlreadySatisfied -Text $flatOutput -ExitCode $exitCode) {
+            # Already installed and up to date: Winget answers with
+            # "Found an existing package already installed ... No available upgrade found."
+            # and exit code 0x8A15002B. Falling through to Choco from here used to fail with
+            # MSI 1638 ("another version of this product is already installed").
+            Write-Host "[OK] $PackageName is already installed (no upgrade available) - skipped" -ForegroundColor Green
             return $true
         } else {
             # Check for specific certificate or source catalog corruption error
-            if ($output -join ' ' -match '0x8a15005e|0x80190194') {
+            if ($flatOutput -match '0x8a15005e|0x80190194') {
                 Write-Host "[ERROR] Winget install failed for $PackageName (Source/Network error)." -ForegroundColor Red
                 Write-Host "  Attempting auto-recovery: resetting Winget source catalog..." -ForegroundColor Yellow
                 & winget source reset --force 2>&1 | Out-Null
             } else {
-                Write-Host "[ERROR] Winget install failed for $PackageName (Code: $LASTEXITCODE)" -ForegroundColor Red
+                Write-Host "[ERROR] Winget install failed for $PackageName (Code: $exitCode)" -ForegroundColor Red
             }
             if ($output) {
                 $errLines = $output | Where-Object { $_ -and $_.ToString().Trim() -ne '' } | Select-Object -Last 3

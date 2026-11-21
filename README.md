@@ -116,6 +116,10 @@ VSBTek-Unified-App-Manager/
 **5. Không mở được cửa sổ chọn ứng dụng (GUI)**
 👉 **Sửa:** Trên phiên RDP bị ngắt, Server Core hoặc SSH, script tự động chuyển sang menu dạng văn bản. Set biến môi trường `$env:VSBTEK_NO_GUI=1` để luôn dùng menu văn bản.
 
+**6. Báo lỗi "Winget install failed ... No available upgrade found" hoặc "another version of this product is already installed"**
+> *Trước đây script vẫn gọi Winget/Choco cho ứng dụng **đã cài sẵn** (ví dụ PowerToys), nên Winget trả mã `0x8A15002B` và Chocolatey lỗi MSI `1638` — cả hai bị hiển thị như lỗi cài đặt.*
+👉 **Sửa:** Từ phiên bản 2.2.0, ứng dụng đã có trong máy được bỏ qua (`[OK] ... already installed - skipped`) và các kết quả "đã cài rồi / không có bản mới" của Winget (`0x8A15002B`, `0x8A150061`) cùng MSI `1638` của Choco không còn bị coi là thất bại. Thêm `-Force` nếu muốn cài đè.
+
 ---
 
 ## 🤝 Đóng góp (Contribute)

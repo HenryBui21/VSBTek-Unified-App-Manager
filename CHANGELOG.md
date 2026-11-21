@@ -5,13 +5,17 @@
 ### Added
 - **Package Manager Preflight**: Kiểm tra phiên bản Chocolatey và Winget (`choco --version`, `winget --version`) trước khi thực hiện bất kỳ thao tác Install/Update/Uninstall/Upgrade nào. Nếu Choco không phản hồi → hủy thao tác; nếu Winget không phản hồi → tự động fallback về Chocolatey.
 - **Stale Module Self-heal**: Nếu module cache trong `%TEMP%` cũ hơn script (thiếu function mới), script tự động tải lại module từ GitHub thay vì crash với `CommandNotFoundException`.
-- **Module Version Gate**: `Core.psm1` xuất `Get-VSBTekModuleVersion`; `install-apps.ps1` yêu cầu phiên bản module `2.1.0` và tự tải lại khi cache cũ nhưng vẫn "đầy đủ" function.
+- **Module Version Gate**: `Core.psm1` xuất `Get-VSBTekModuleVersion`; `install-apps.ps1` yêu cầu phiên bản module `2.2.0` và tự tải lại khi cache cũ nhưng vẫn "đầy đủ" function.
 - **GUI fallback an toàn**: `Out-GridView` lỗi (RDP bị ngắt, Server Core, SSH) sẽ tự chuyển sang menu văn bản thay vì kết thúc script. Biến `VSBTEK_NO_GUI=1` buộc dùng menu văn bản.
 - **Test hồi quy**: `scripts/tests/test-custom-selection.ps1` thêm Test 5 (chọn 1 ứng dụng phải trả về array) và Test 6 (`Get-ProgressPercent` không chia cho 0).
+- **Bỏ qua ứng dụng đã cài (Install)**: `install-apps.ps1` gọi `Test-PackageInstalled` trước khi giao gói cho Winget/Choco và bỏ qua ứng dụng đã có sẵn (`[OK] ... already installed - skipped`), trừ khi dùng `-Force` hoặc chỉ định version. Giúp luồng cài nhanh hơn và không còn gọi installer vô ích.
+- **`Test-InstallAlreadySatisfied`**: helper trong `PackageManager.psm1` nhận diện mã thoát "already installed / không có bản mới" của Winget và Choco.
+- **Test hồi quy (already installed)**: `scripts/tests/test-already-installed.ps1` kiểm tra ma trận mã lỗi/kết quả "đã cài rồi" và mô phỏng cả Winget lẫn Choco, kèm test đồng bộ module version.
 
 ### Fixed
 - **"Attempted to divide by zero" khi chọn đúng 1 ứng dụng**: `Out-GridView -OutputMode Multiple` trả về một `PSCustomObject` đơn lẻ, và trên Windows PowerShell 5.1 `.Count` của object đơn là `$null` → `$total = $null` → `([int](($i - 1) * 100 / $total))` ném lỗi chia cho 0 và script thoát với exit code 1 ngay sau khi chọn ứng dụng. Nay `Show-CustomSelectionMenu` luôn trả về array (`return ,@(...)`), `Invoke-MainWorkflow` chuẩn hóa `$applications = @($applications)`, và phép tính phần trăm được đưa vào `Get-ProgressPercent` có guard `$Total -le 0`.
 - **Thông báo sai "completed successfully"**: Wrapper (`VSBTek-Shell-Scripts`) không còn in thông báo thành công khi script con trả về exit code khác 0.
+- **Báo lỗi giả khi ứng dụng đã được cài sẵn**: Với ứng dụng đã cài (ví dụ PowerToys), Winget trả `-1978335189` (`0x8A15002B` — *No available upgrade found*) và Chocolatey lỗi MSI `1638` (*another version of this product is already installed*); script cũ vẫn hiển thị `[ERROR] Winget install failed ...` rồi `[ERROR] powertoys installation failed`. Nay `PackageManager.psm1` dùng `Test-InstallAlreadySatisfied` để coi các kết quả này là thành công (`[OK] ... already installed`), và luồng Install bỏ qua ứng dụng đã cài trước khi gọi installer.
 
 ## [v2.0.0] - 2025-02-01 - Hybrid Engine & Smart GUI
 

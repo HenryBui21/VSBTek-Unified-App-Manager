@@ -36,7 +36,7 @@ $GitHubRepo = "https://raw.githubusercontent.com/HenryBui21/VSBTek-Unified-App-M
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 # Must match $script:VSBTekModuleVersion in scripts/modules/Core.psm1
-$RequiredModuleVersion = '2.1.0'
+$RequiredModuleVersion = '2.2.0'
 
 # ============================================================================
 # BOOTSTRAP & MODULE LOADING
@@ -286,6 +286,15 @@ function Invoke-MainWorkflow {
                 $appParams = if ($app.params) { $app.params } else { $app.Params }
 
                 Write-Progress -Activity "Installing applications" -Status "[$i/$total] $appName" -PercentComplete (Get-ProgressPercent -Index $i -Total $total)
+
+                # Skip packages that are already installed. Handing them to the managers anyway
+                # made Winget exit with 0x8A15002B ("No available upgrade found") and made Choco
+                # package scripts die with MSI 1638 - both then reported as hard failures for a
+                # package that was perfectly fine (e.g. PowerToys).
+                if (-not $ForceFlag -and -not $appVer -and (Test-PackageInstalled -PackageName $appName)) {
+                    Write-Host "[OK] $appName is already installed - skipped (use -Force to reinstall)" -ForegroundColor Green
+                    continue
+                }
 
                 $preferredSource = Get-PreferredSource -AppName $appName -UseWinget $UseWinget
                 $actualSource = $null
