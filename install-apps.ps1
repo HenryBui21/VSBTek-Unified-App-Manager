@@ -36,7 +36,7 @@ $GitHubRepo = "https://raw.githubusercontent.com/HenryBui21/VSBTek-Unified-App-M
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 # Must match $script:VSBTekModuleVersion in scripts/modules/Core.psm1
-$RequiredModuleVersion = '2.2.0'
+$RequiredModuleVersion = '2.2.1'
 
 # ============================================================================
 # BOOTSTRAP & MODULE LOADING

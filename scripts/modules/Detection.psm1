@@ -98,6 +98,8 @@ function Get-FriendlyName {
         'curl' = 'curl'
         'wget' = 'Wget'
         'hwinfo' = 'HWiNFO'
+        'whatsapp' = 'WhatsApp'
+        'driverbooster' = 'Driver Booster'
     }
 
     $lower = $Name.ToLower()
@@ -144,6 +146,8 @@ function Get-SearchNames {
         'github-desktop' = @('GitHub Desktop')
         'microsoft-windows-terminal' = @('Windows Terminal', 'Microsoft Windows Terminal')
         'wsl2' = @('Windows Subsystem for Linux')
+        'whatsapp' = @('WhatsApp')
+        'driverbooster' = @('Driver Booster', 'IObit Driver Booster')
     }
 
     if ($staticMap.ContainsKey($lower)) {
@@ -259,6 +263,17 @@ function Test-PackageInstalled {
             }
         }
 
+        if (Get-Command winget -ErrorAction SilentlyContinue) {
+            $target = Resolve-WingetId -Name $PackageName
+            $wingetList = Get-WingetListCache
+            if ($wingetList) {
+                $pattern = '(^|\s)' + [regex]::Escape($target) + '(\s|$)'
+                if (($wingetList | Where-Object { $_ -match $pattern }).Count -gt 0) {
+                    return $true
+                }
+            }
+        }
+
         return $false
     }
     catch {
@@ -282,12 +297,14 @@ function Get-RemoteWingetVersion {
     if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { return $null }
     
     $target = Resolve-WingetId -Name $Name
-    $output = winget show --id $target --exact --accept-source-agreements 2>&1
+    $showArgs = @('show', '--id', $target, '--exact', '--accept-source-agreements')
+    if ($target -cmatch '^(9[A-Z0-9]{11}|XP[A-Z0-9]{12})$') { $showArgs += @('--source', 'msstore') }
+    $output = winget @showArgs 2>&1
     foreach ($line in $output) {
         if ($line -match "^(Version|Phiên bản|Ver\.|Versie|Versão)[\w\s]*:\s+([0-9]+\.[0-9\.]+.*)$") {
             return $matches[2].Trim()
-        } elseif ($line -match "^Version:\s+(.+)$") {
-            return $matches[1].Trim()
+        } elseif ($line -match "^(Version|Phiên bản|Ver\.|Versie|Versão):\s+(.+)$") {
+            return $matches[2].Trim()
         }
     }
     return $null

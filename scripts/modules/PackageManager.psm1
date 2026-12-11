@@ -408,6 +408,7 @@ function Install-WingetPackage {
 
     try {
         $wingetArgs = @('install', '--id', $target, '--exact', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity', '--silent')
+        if ($target -cmatch '^(9[A-Z0-9]{11}|XP[A-Z0-9]{12})$') { $wingetArgs += @('--source', 'msstore') }
         if ($Version) { $wingetArgs += '--version'; $wingetArgs += $Version }
         if ($ForceInstall) { $wingetArgs += '--force' }
         if ($Params.Count -gt 0) { $wingetArgs += '--override'; $wingetArgs += ($Params -join ' ') }
@@ -461,6 +462,7 @@ function Update-WingetPackage {
 
     try {
         $wingetArgs = @('upgrade', '--id', $target, '--exact', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity', '--silent')
+        if ($target -cmatch '^(9[A-Z0-9]{11}|XP[A-Z0-9]{12})$') { $wingetArgs += @('--source', 'msstore') }
         if ($Version) { $wingetArgs += '--version'; $wingetArgs += $Version }
         
         $output = & winget @wingetArgs 2>&1

@@ -19,6 +19,11 @@
       "name": "telegram",
       "version": null,
       "params": []
+    },
+    {
+      "name": "whatsapp",
+      "version": null,
+      "params": []
     }
   ]
 }

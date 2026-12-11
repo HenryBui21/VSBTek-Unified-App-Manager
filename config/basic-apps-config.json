@@ -89,6 +89,11 @@
       "name": "powertoys",
       "version": null,
       "params": []
+    },
+    {
+      "name": "driverbooster",
+      "version": null,
+      "params": []
     }
   ]
 }

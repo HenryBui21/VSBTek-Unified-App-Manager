@@ -39,10 +39,10 @@ Chúng tôi đã chuẩn bị sẵn các bộ phần mềm chuẩn cho từng nh
 
 | Preset | Mô tả | Bao gồm (Ví dụ) |
 | :--- | :--- | :--- |
-| **🔧 Basic** | Cơ bản cho mọi máy | Chrome, Edge, 7-Zip, Unikey, PDF Reader, VLC... |
+| **🔧 Basic** | Cơ bản cho mọi máy | Chrome, Edge, 7-Zip, Unikey, PDF Reader, VLC, Driver Booster... |
 | **💻 Dev** | Dành cho Lập trình viên | VS Code, Git, Node.js, Python, Docker, Windows Terminal... |
 | **🎮 Gaming** | Dành cho Game thủ | Steam, Epic Games, Discord, MSI Afterburner, OBS Studio... |
-| **💬 Community** | Ứng dụng văn phòng | Zoom, Slack, Telegram, Zalo, Microsoft Teams... |
+| **💬 Community** | Ứng dụng văn phòng | Zoom, Slack, Telegram, Zalo, WhatsApp, Microsoft Teams... |
 | **🎯 Custom** | **Tự chọn (MỚI)** | Hiển thị bảng chọn để bạn tích chọn từng app theo ý thích! |
 
 ---
