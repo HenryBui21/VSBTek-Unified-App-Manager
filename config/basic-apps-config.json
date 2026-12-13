@@ -36,11 +36,6 @@
       "params": []
     },
     {
-      "name": "dotnet-8.0-desktopruntime",
-      "version": null,
-      "params": []
-    },
-    {
       "name": "nilesoft-shell",
       "version": null,
       "params": []
@@ -92,6 +87,11 @@
     },
     {
       "name": "driverbooster",
+      "version": null,
+      "params": []
+    },
+    {
+      "name": "everything",
       "version": null,
       "params": []
     }

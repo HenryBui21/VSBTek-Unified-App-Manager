@@ -9,6 +9,7 @@
     "dotnet-8.0-desktopruntime": "Microsoft.DotNet.DesktopRuntime.8",
     "driverbooster": "IObit.DriverBooster",
     "epicgameslauncher": "EpicGames.EpicGamesLauncher",
+    "everything": "voidtools.Everything",
     "firefox": "Mozilla.Firefox",
     "foxitreader": "Foxit.FoxitReader",
     "git": "Git.Git",
